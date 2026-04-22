@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESP32 LED Control</title>
+
+  <!--
+    ╔══════════════════════════════════════════════════════╗
+    ║  Tech Stack : HTML + CSS + Vanilla JS + Firebase JS  ║
+    ╚══════════════════════════════════════════════════════╝
+
+    SETUP
+    ─────
+    1. Create a project at https://console.firebase.google.com
+    2. Enable Realtime Database  (Start in test mode, then apply the rules
+       from firebase/database.rules.json)
+    3. Enable Email/Password authentication and create a user
+    4. Replace the firebaseConfig object below with your own values
+       (Project Settings → General → Your apps → Firebase SDK snippet → Config)
+    5. Open this file in a browser (file:// or a local dev server like
+       `npx serve .`)
+  -->
+
+  <!-- Firebase SDK (modular v9 via CDN) -->
+  <script type="module">
+    import { initializeApp }          from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getDatabase, ref, set, onValue }      from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+    // ── ① Replace with YOUR Firebase project config ───────────────────────
+    const firebaseConfig = {
+      apiKey:            "AIzaSyDhzUpYkEkAt3NP28cX7fr421EiG4u-x5M",
+      authDomain:        "traffic-simulation-b4fc7.firebaseapp.com",
+      databaseURL:       "https://traffic-simulation-b4fc7-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId:         "traffic-simulation-b4fc7",
+      storageBucket:     "traffic-simulation-b4fc7.firebasestorage.app",
+      messagingSenderId: "353475259",
+      appId:             "1:353475259:web:a3b9c93d8b88e54ba2a79e"
+    };
+
+    // ── ② Replace with the email/password you created in Firebase Auth ────
+    const AUTH_EMAIL    = "rasonabe.mark2405@gmail.com";
+    const AUTH_PASSWORD = "password123";
+    // ──────────────────────────────────────────────────────────────────────
+
+    const app  = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db   = getDatabase(app);
+    const ledRef = ref(db, "/led/state");
+
+    // DOM refs
+    const btnOn     = document.getElementById("btn-on");
+    const btnOff    = document.getElementById("btn-off");
+    const statusDot = document.getElementById("status-dot");
+    const statusTxt = document.getElementById("status-txt");
+    const authBadge = document.getElementById("auth-badge");
+
+    function setUI(isOn) {
+      statusDot.className = "dot " + (isOn ? "on" : "off");
+      statusTxt.textContent = isOn ? "LED is ON" : "LED is OFF";
+      btnOn.disabled  =  isOn;
+      btnOff.disabled = !isOn;
+    }
+
+    function writeState(value) {
+      set(ledRef, value).catch(err => {
+        alert("Write failed: " + err.message);
+      });
+    }
+
+    btnOn.addEventListener("click",  () => writeState(true));
+    btnOff.addEventListener("click", () => writeState(false));
+
+    // Sign in, then start listening for the current LED state
+    signInWithEmailAndPassword(auth, AUTH_EMAIL, AUTH_PASSWORD)
+      .then(() => {
+        authBadge.textContent = "● Connected";
+        authBadge.style.color = "#4ade80";
+
+        // Real-time listener – UI updates the instant Firebase changes
+        onValue(ledRef, snapshot => {
+          const val = snapshot.val();
+          setUI(val === true);
+        });
+      })
+      .catch(err => {
+        authBadge.textContent = "✗ Auth failed";
+        authBadge.style.color = "#f87171";
+        console.error(err);
+      });
+  </script>
+
+  <style>
+    /* ── Reset & base ──────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;600;800&display=swap');
+
+    :root {
+      --bg:       #0b0f1a;
+      --surface:  #111827;
+      --border:   #1e293b;
+      --accent:   #38bdf8;
+      --on:       #4ade80;
+      --off:      #f87171;
+      --muted:    #64748b;
+      --text:     #e2e8f0;
+      --mono:     'Share Tech Mono', monospace;
+      --sans:     'Exo 2', sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* ── Background grid ───────────────────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(56,189,248,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56,189,248,.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    /* ── Card ──────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 48px 52px;
+      width: min(420px, 92vw);
+      box-shadow: 0 0 60px rgba(56,189,248,.06), 0 24px 48px rgba(0,0,0,.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 36px;
+      position: relative;
+    }
+
+    /* ── Header ────────────────────────────────────────────────────────── */
+    .header { text-align: center; }
+
+    .chip-label {
+      font-family: var(--mono);
+      font-size: .7rem;
+      letter-spacing: .18em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-weight: 800;
+      font-size: 1.7rem;
+      line-height: 1.15;
+      color: #f1f5f9;
+      letter-spacing: -.02em;
+    }
+
+    h1 span { color: var(--accent); }
+
+    /* ── Status indicator ──────────────────────────────────────────────── */
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: .9rem;
+    }
+
+    .dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      transition: background .3s, box-shadow .3s;
+    }
+    .dot.on {
+      background: var(--on);
+      box-shadow: 0 0 10px var(--on), 0 0 24px rgba(74,222,128,.4);
+      animation: pulse-on 1.6s ease-in-out infinite;
+    }
+    .dot.off {
+      background: var(--off);
+      box-shadow: 0 0 8px rgba(248,113,113,.5);
+    }
+
+    @keyframes pulse-on {
+      0%, 100% { box-shadow: 0 0 10px var(--on), 0 0 22px rgba(74,222,128,.3); }
+      50%       { box-shadow: 0 0 16px var(--on), 0 0 36px rgba(74,222,128,.6); }
+    }
+
+    /* ── Buttons ───────────────────────────────────────────────────────── */
+    .btn-row {
+      display: flex;
+      gap: 16px;
+      width: 100%;
+    }
+
+    button {
+      flex: 1;
+      border: none;
+      border-radius: 10px;
+      padding: 16px 0;
+      font-family: var(--sans);
+      font-weight: 600;
+      font-size: 1rem;
+      letter-spacing: .04em;
+      cursor: pointer;
+      transition: transform .12s, opacity .2s, box-shadow .2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    button::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: rgba(255,255,255,.08);
+      opacity: 0;
+      transition: opacity .15s;
+    }
+    button:hover:not(:disabled)::after { opacity: 1; }
+    button:active:not(:disabled) { transform: scale(.96); }
+
+    button:disabled {
+      opacity: .35;
+      cursor: not-allowed;
+    }
+
+    #btn-on {
+      background: linear-gradient(135deg, #16a34a, #4ade80);
+      color: #052e16;
+      box-shadow: 0 4px 20px rgba(74,222,128,.25);
+    }
+    #btn-on:not(:disabled):hover {
+      box-shadow: 0 4px 28px rgba(74,222,128,.5);
+    }
+
+    #btn-off {
+      background: linear-gradient(135deg, #b91c1c, #f87171);
+      color: #450a0a;
+      box-shadow: 0 4px 20px rgba(248,113,113,.25);
+    }
+    #btn-off:not(:disabled):hover {
+      box-shadow: 0 4px 28px rgba(248,113,113,.5);
+    }
+
+    /* ── Auth badge ────────────────────────────────────────────────────── */
+    #auth-badge {
+      font-family: var(--mono);
+      font-size: .72rem;
+      color: var(--muted);
+      letter-spacing: .06em;
+    }
+
+    /* ── Footer ────────────────────────────────────────────────────────── */
+    .footer {
+      font-family: var(--mono);
+      font-size: .65rem;
+      color: var(--muted);
+      letter-spacing: .08em;
+      text-align: center;
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+
+    <div class="header">
+      <p class="chip-label">ESP32 · GPIO 2 · Firebase RTDB</p>
+      <h1>Blue <span>LED</span><br>Control Panel</h1>
+    </div>
+
+    <div class="status">
+      <span class="dot off" id="status-dot"></span>
+      <span id="status-txt">Connecting…</span>
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-on"  disabled>ON</button>
+      <button id="btn-off" disabled>OFF</button>
+    </div>
+
+    <span id="auth-badge">Authenticating…</span>
+
+    <p class="footer">
+      Changes are pushed to Firebase in real-time.<br>
+      ESP32 polls /led/state every 500 ms.
+    </p>
+
+  </div>
+</body>
+</html>

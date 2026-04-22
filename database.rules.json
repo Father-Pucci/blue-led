@@ -1,0 +1,14 @@
+{
+  "rules": {
+    "led": {
+      "state": {
+        // Anyone can read – the ESP32 polls this value
+        ".read": true,
+        // Only authenticated users can write – the web panel must be signed in
+        ".write": "auth != null",
+        // Value must be a boolean
+        ".validate": "newData.isBoolean()"
+      }
+    }
+  }
+}
